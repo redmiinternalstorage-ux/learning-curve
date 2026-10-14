@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Students - Pihu Tution Classes</title>
+  <link rel="stylesheet" href="style.css"/>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700;800&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-brand"><i class="fas fa-graduation-cap"></i> Pihu Tution Classes</div>
+    <div class="nav-links">
+      <a href="dashboard.html"><i class="fas fa-home"></i> Dashboard</a>
+      <a href="students.html" class="active"><i class="fas fa-users"></i> Students</a>
+      <a href="attendance.html"><i class="fas fa-calendar-check"></i> Attendance</a>
+      <a href="fees.html"><i class="fas fa-rupee-sign"></i> Fees</a>
+      <a href="#" onclick="logout()"><i class="fas fa-sign-out-alt"></i> Logout</a>
+    </div>
+    <div class="hamburger" onclick="toggleMenu()"><i class="fas fa-bars"></i></div>
+  </nav>
+
+  <div class="container">
+    <div class="page-header">
+      <h2><i class="fas fa-users"></i> Students Management</h2>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn-download" onclick="downloadStudentsList()"><i class="fas fa-file-csv"></i> Download List</button>
+        <button class="btn-primary" onclick="openAddModal()"><i class="fas fa-plus"></i> Add Student</button>
+      </div>
+    </div>
+
+    <!-- Filter bar -->
+    <div class="filter-bar card" style="padding:14px 20px;margin-bottom:16px;">
+      <div class="search-bar" style="margin-bottom:0;flex:1">
+        <i class="fas fa-search"></i>
+        <input type="text" id="searchInput" placeholder="Search student by name or class..." oninput="renderStudents()"/>
+      </div>
+      <select id="mediumFilter" onchange="renderStudents()" class="filter-select">
+        <option value="all">All Medium</option>
+        <option value="English">English Medium</option>
+        <option value="Gujarati">Gujarati Medium</option>
+      </select>
+    </div>
+
+    <div class="card">
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Student Name</th>
+              <th>Class</th>
+              <th>Medium</th>
+              <th>Phone</th>
+              <th>Monthly Fees</th>
+              <th>Fees Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="studentsTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add/Edit Student Modal -->
+  <div id="studentModal" class="modal" style="display:none">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="modalTitle"><i class="fas fa-user-plus"></i> Add New Student</h3>
+        <span class="close" onclick="closeModal()">&times;</span>
+      </div>
+      <form id="studentForm">
+        <input type="hidden" id="studentId"/>
+        <div class="form-group">
+          <label>Student Full Name *</label>
+          <input type="text" id="sName" placeholder="Enter full name" required/>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Class / Standard *</label>
+            <input type="text" id="sClass" placeholder="e.g. 5th, 10th, 12th" required/>
+          </div>
+          <div class="form-group">
+            <label>Medium *</label>
+            <select id="sMedium" required>
+              <option value="">Select Medium</option>
+              <option value="English">English Medium</option>
+              <option value="Gujarati">Gujarati Medium</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Parent Phone Number</label>
+            <input type="tel" id="sPhone" placeholder="Parent contact number"/>
+          </div>
+          <div class="form-group">
+            <label>Join Date</label>
+            <input type="date" id="sJoinDate"/>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Monthly Fees (₹) *</label>
+            <input type="number" id="sTotalFees" placeholder="Monthly tuition fees" required min="0"/>
+          </div>
+          <div class="form-group">
+            <label>Address</label>
+            <input type="text" id="sAddress" placeholder="Student address"/>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" onclick="closeModal()">Cancel</button>
+          <button type="submit" class="btn-primary"><i class="fas fa-save"></i> Save Student</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Student Detail / Fees Modal -->
+  <div id="detailModal" class="modal" style="display:none">
+    <div class="modal-content modal-wide">
+      <div class="modal-header">
+        <h3><i class="fas fa-id-card"></i> Student Details</h3>
+        <span class="close" onclick="closeDetailModal()">&times;</span>
+      </div>
+      <div id="detailContent"></div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <i class="fas fa-map-marker-alt"></i> Madhuram Residency, Surat &nbsp;|&nbsp; Made in Ahmedabad &nbsp;|&nbsp;
+    Pihu Tution Classes &copy; 2026 &nbsp;|&nbsp;
+    <i class="fas fa-chalkboard-teacher"></i> Priyanka Ma'am
+  </footer>
+
+  <script src="app.js"></script>
+  <script>
+    requireLogin();
+
+    function renderStudents() {
+      const students = getStudents();
+      const search = document.getElementById('searchInput').value.toLowerCase();
+      const medFilter = document.getElementById('mediumFilter').value;
+
+      let filtered = students.filter(s =>
+        (s.name.toLowerCase().includes(search) || s.class.toLowerCase().includes(search)) &&
+        (medFilter === 'all' || s.medium === medFilter)
+      );
+
+      const tbody = document.getElementById('studentsTable');
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" class="empty-msg">No students found</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map((s, i) => {
+        const paid = getStudentPaidAmount(s.id);
+        const balance = getStudentBalance(s);
+        let feesBadge;
+        if (balance <= 0) feesBadge = '<span class="badge green"><i class="fas fa-check-circle"></i> Paid</span>';
+        else if (paid > 0) feesBadge = `<span class="badge orange"><i class="fas fa-clock"></i> ₹${balance} Due</span>`;
+        else feesBadge = `<span class="badge red"><i class="fas fa-times-circle"></i> ₹${balance} Pending</span>`;
+
+        return `
+          <tr>
+            <td>${i + 1}</td>
+            <td>
+              <div style="display:flex;align-items:center;gap:10px">
+                <div class="avatar-sm">${s.name.charAt(0).toUpperCase()}</div>
+                <strong>${s.name}</strong>
+              </div>
+            </td>
+            <td><span class="badge blue">${s.class}</span></td>
+            <td>${getMediumBadge(s.medium)}</td>
+            <td>${s.phone || '-'}</td>
+            <td><strong>₹${s.totalFees}</strong>/mo</td>
+            <td>${feesBadge}</td>
+            <td>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button class="btn-icon view" onclick="viewStudent('${s.id}')"><i class="fas fa-eye"></i></button>
+                <button class="btn-icon edit" onclick="editStudent('${s.id}')"><i class="fas fa-edit"></i></button>
+                <button class="btn-icon delete" onclick="confirmDelete('${s.id}', '${s.name.replace(/'/g,"\\'")}')"><i class="fas fa-trash"></i></button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function openAddModal() {
+      document.getElementById('studentModal').style.display = 'flex';
+      document.getElementById('studentForm').reset();
+      document.getElementById('studentId').value = '';
+      document.getElementById('modalTitle').innerHTML = '<i class="fas fa-user-plus"></i> Add New Student';
+      document.getElementById('sJoinDate').value = new Date().toISOString().split('T')[0];
+    }
+
+    function closeModal() {
+      document.getElementById('studentModal').style.display = 'none';
+    }
+
+    function editStudent(id) {
+      const s = getStudents().find(s => s.id === id);
+      if (!s) return;
+      document.getElementById('studentModal').style.display = 'flex';
+      document.getElementById('modalTitle').innerHTML = '<i class="fas fa-edit"></i> Edit Student';
+      document.getElementById('studentId').value = s.id;
+      document.getElementById('sName').value = s.name;
+      document.getElementById('sClass').value = s.class;
+      document.getElementById('sMedium').value = s.medium || '';
+      document.getElementById('sPhone').value = s.phone || '';
+      document.getElementById('sTotalFees').value = s.totalFees;
+      document.getElementById('sJoinDate').value = s.joinDate || '';
+      document.getElementById('sAddress').value = s.address || '';
+    }
+
+    function confirmDelete(id, name) {
+      if (confirm(`Are you sure you want to remove "${name}"?\nThis will also delete their attendance and fee records.`)) {
+        deleteStudent(id);
+        renderStudents();
+        showToast(`${name} removed successfully.`, 'success');
+      }
+    }
+
+    function viewStudent(id) {
+      const s = getStudents().find(s => s.id === id);
+      if (!s) return;
+      const paid = getStudentPaidAmount(s.id);
+      const balance = getStudentBalance(s);
+      const fees = getFees().filter(f => f.studentId === id).sort((a, b) => new Date(b.date) - new Date(a.date));
+
+      // Attendance summary
+      const att = getAttendance().filter(a => a.studentId === id);
+      const presentCount = att.filter(a => a.status === 'present').length;
+      const absentCount = att.filter(a => a.status === 'absent').length;
+      const pct = (presentCount + absentCount) > 0 ? Math.round(presentCount / (presentCount + absentCount) * 100) : 0;
+
+      let feeStatusHtml = balance <= 0
+        ? '<span class="badge green" style="font-size:14px"><i class="fas fa-check-circle"></i> Fully Paid</span>'
+        : `<span class="badge red" style="font-size:14px"><i class="fas fa-exclamation-circle"></i> ₹${balance} Pending</span>`;
+
+      document.getElementById('detailContent').innerHTML = `
+        <div class="detail-header">
+          <div class="avatar-lg">${s.name.charAt(0).toUpperCase()}</div>
+          <div>
+            <h3>${s.name}</h3>
+            <p>Class ${s.class} &nbsp;|&nbsp; ${getMediumBadge(s.medium)}</p>
+            <p style="color:#888;font-size:13px;margin-top:4px">${s.phone ? '📞 ' + s.phone : ''} ${s.address ? '&nbsp;📍 ' + s.address : ''}</p>
+          </div>
+        </div>
+        <div class="detail-stats">
+          <div class="detail-stat green"><div class="ds-val">₹${paid}</div><div class="ds-lbl">Paid</div></div>
+          <div class="detail-stat red"><div class="ds-val">₹${Math.max(0,balance)}</div><div class="ds-lbl">Balance</div></div>
+          <div class="detail-stat blue"><div class="ds-val">${presentCount}</div><div class="ds-lbl">Present Days</div></div>
+          <div class="detail-stat orange"><div class="ds-val">${pct}%</div><div class="ds-lbl">Attendance</div></div>
+        </div>
+        <div style="margin:12px 0 6px;font-weight:600;color:#4a4a8a">Fees Status: ${feeStatusHtml}</div>
+        ${fees.length > 0 ? `
+          <h4 style="margin:16px 0 8px;color:#6c63ff">Payment History</h4>
+          <div class="table-wrapper">
+            <table class="data-table" style="font-size:13px">
+              <thead><tr><th>Date</th><th>Amount</th><th>Note</th></tr></thead>
+              <tbody>${fees.map(f => `<tr><td>${f.date}</td><td style="color:green;font-weight:600">₹${f.amount}</td><td>${f.note || '-'}</td></tr>`).join('')}</tbody>
+            </table>
+          </div>` : '<p class="empty-msg">No payment records yet</p>'}
+      `;
+      document.getElementById('detailModal').style.display = 'flex';
+    }
+
+    function closeDetailModal() {
+      document.getElementById('detailModal').style.display = 'none';
+    }
+
+    document.getElementById('studentForm').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const id = document.getElementById('studentId').value;
+      const data = {
+        name: document.getElementById('sName').value.trim(),
+        class: document.getElementById('sClass').value.trim(),
+        medium: document.getElementById('sMedium').value,
+        phone: document.getElementById('sPhone').value.trim(),
+        totalFees: parseFloat(document.getElementById('sTotalFees').value),
+        joinDate: document.getElementById('sJoinDate').value,
+        address: document.getElementById('sAddress').value.trim()
+      };
+      if (id) {
+        updateStudent(id, data);
+        showToast('Student updated successfully!', 'success');
+      } else {
+        addStudent(data);
+        showToast('Student added successfully!', 'success');
+      }
+      closeModal();
+      renderStudents();
+    });
+
+    renderStudents();
+
+    function downloadStudentsList() {
+      const students = getStudents();
+      if (students.length === 0) { showToast('Koi student nahi hai!', 'error'); return; }
+      let csv = "Priyanka's Student Attendance - Students List\n";
+      csv += "Contact: 9328797672 | Madhuram Residency, Surat | Made in Ahmedabad | 2026\n\n";
+      csv += "#,Name,Class,Phone,Total Fees,Paid,Balance,Join Date\n";
+      students.forEach((s, i) => {
+        const paid = getStudentPaidAmount(s.id);
+        const balance = getStudentBalance(s);
+        csv += i+1 + ',"' + s.name + '","' + s.class + '","' + (s.phone||'') + '",₹' + s.totalFees + ',₹' + paid + ',₹' + Math.max(0,balance) + ',' + (s.joinDate||'') + '\n';
+      });
+      const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'Priyanka_Students_List.csv';
+      a.click();
+      showToast('Students list download ho rahi hai!', 'success');
+    }
+  </script>
+</body>
+</html>

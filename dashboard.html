@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Dashboard - Pihu Tution Classes</title>
+  <link rel="stylesheet" href="style.css"/>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700;800&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-brand"><i class="fas fa-graduation-cap"></i> Pihu Tution Classes</div>
+    <div class="nav-links">
+      <a href="dashboard.html" class="active"><i class="fas fa-home"></i> Dashboard</a>
+      <a href="students.html"><i class="fas fa-users"></i> Students</a>
+      <a href="attendance.html"><i class="fas fa-calendar-check"></i> Attendance</a>
+      <a href="fees.html"><i class="fas fa-rupee-sign"></i> Fees</a>
+      <a href="#" onclick="logout()"><i class="fas fa-sign-out-alt"></i> Logout</a>
+    </div>
+    <div class="hamburger" onclick="toggleMenu()"><i class="fas fa-bars"></i></div>
+  </nav>
+
+  <div class="container">
+    <div class="page-header">
+      <div>
+        <h2><i class="fas fa-tachometer-alt"></i> Dashboard</h2>
+        <p class="sub-info"><i class="fas fa-map-marker-alt"></i> Madhuram Residency, Surat &nbsp;|&nbsp; <i class="fas fa-chalkboard-teacher"></i> Priyanka Ma'am</p>
+      </div>
+      <p id="dateDisplay" class="date-badge"></p>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card blue">
+        <div class="stat-icon"><i class="fas fa-users"></i></div>
+        <div class="stat-info"><h3 id="totalStudents">0</h3><p>Total Students</p></div>
+      </div>
+      <div class="stat-card green">
+        <div class="stat-icon"><i class="fas fa-user-check"></i></div>
+        <div class="stat-info"><h3 id="presentToday">0</h3><p>Present Today</p></div>
+      </div>
+      <div class="stat-card red">
+        <div class="stat-icon"><i class="fas fa-user-times"></i></div>
+        <div class="stat-info"><h3 id="absentToday">0</h3><p>Absent Today</p></div>
+      </div>
+      <div class="stat-card orange">
+        <div class="stat-icon"><i class="fas fa-rupee-sign"></i></div>
+        <div class="stat-info"><h3 id="pendingFees">0</h3><p>Fees Pending</p></div>
+      </div>
+    </div>
+
+    <div class="dashboard-grid">
+      <div class="card">
+        <div class="card-header"><i class="fas fa-calendar-day"></i> Today's Attendance</div>
+        <div id="todayAttendanceList"></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><i class="fas fa-exclamation-triangle"></i> Fees Due Students</div>
+        <div id="feesDueList"></div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <i class="fas fa-phone"></i> 9328797672 &nbsp;|&nbsp;
+    Priyanka's Student Attendance &copy; 2026 &nbsp;|&nbsp;
+    <i class="fas fa-map-marker-alt"></i> Madhuram Residency, Surat &nbsp;|&nbsp; Made in Ahmedabad
+  </footer>
+
+  <script src="app.js"></script>
+  <script>
+    requireLogin();
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('dateDisplay').textContent = new Date().toLocaleDateString('en-IN', {weekday:'long', year:'numeric', month:'long', day:'numeric'});
+
+    function loadDashboard() {
+      const students = getStudents();
+      const attendance = getAttendance();
+
+      document.getElementById('totalStudents').textContent = students.length;
+
+      const todayAtt = attendance.filter(a => a.date === today);
+      const presentCount = todayAtt.filter(a => a.status === 'present').length;
+      const absentCount = todayAtt.filter(a => a.status === 'absent').length;
+      const markedCount = todayAtt.length;
+
+      document.getElementById('presentToday').textContent = presentCount;
+      document.getElementById('absentToday').textContent = absentCount;
+
+      const pendingCount = students.filter(s => getStudentBalance(s) > 0).length;
+      document.getElementById('pendingFees').textContent = pendingCount;
+
+      // Today attendance list
+      const attList = document.getElementById('todayAttendanceList');
+      if (students.length === 0) {
+        attList.innerHTML = '<p class="empty-msg">Koi student nahi hai</p>';
+      } else if (markedCount === 0) {
+        attList.innerHTML = '<div class="att-not-taken"><i class="fas fa-clock"></i><p>Aaj ki attendance abhi tak mark nahi hui</p><a href="attendance.html" class="btn-primary" style="margin-top:10px;text-decoration:none;font-size:13px"><i class="fas fa-pen"></i> Attendance Mark Karein</a></div>';
+      } else {
+        // Show present students first, then absent
+        const presentStudents = students.filter(s => { const r = todayAtt.find(a => a.studentId === s.id); return r && r.status === 'present'; });
+        const absentStudents = students.filter(s => { const r = todayAtt.find(a => a.studentId === s.id); return r && r.status === 'absent'; });
+        const notMarked = students.filter(s => !todayAtt.find(a => a.studentId === s.id));
+
+        let html = '<div class="att-dash-summary">';
+        html += '<span class="badge green"><i class="fas fa-check"></i> Present: ' + presentCount + '</span>';
+        html += '<span class="badge red"><i class="fas fa-times"></i> Absent: ' + absentCount + '</span>';
+        if (notMarked.length > 0) html += '<span class="badge orange"><i class="fas fa-clock"></i> Pending: ' + notMarked.length + '</span>';
+        html += '</div>';
+
+        students.forEach(s => {
+          const rec = todayAtt.find(a => a.studentId === s.id);
+          const status = rec ? rec.status : 'not-marked';
+          const cls = status === 'present' ? 'present' : status === 'absent' ? 'absent' : 'not-marked';
+          const label = status === 'present' ? '✅ Present' : status === 'absent' ? '❌ Absent' : '⚪ Not Marked';
+          html += '<div class="mini-row"><span>' + s.name + ' <small style="color:#aaa">(' + s.class + ')</small></span><span class="badge ' + cls + '">' + label + '</span></div>';
+        });
+        attList.innerHTML = html;
+      }
+
+      // Fees due list
+      const feesList = document.getElementById('feesDueList');
+      const dueStudents = students.filter(s => getStudentBalance(s) > 0);
+      if (dueStudents.length === 0) {
+        feesList.innerHTML = '<p class="empty-msg" style="color:#38a169"><i class="fas fa-check-circle"></i> Sabki fees paid hai!</p>';
+      } else {
+        feesList.innerHTML = dueStudents.map(s => {
+          const due = getStudentBalance(s);
+          return '<div class="mini-row"><span>' + s.name + '</span><span class="badge absent">₹' + due + ' Due</span></div>';
+        }).join('');
+      }
+    }
+    loadDashboard();
+  </script>
+</body>
+</html>

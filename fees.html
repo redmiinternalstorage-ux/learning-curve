@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Fees - Pihu Tution Classes</title>
+  <link rel="stylesheet" href="style.css"/>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700;800&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-brand"><i class="fas fa-graduation-cap"></i> Pihu Tution Classes</div>
+    <div class="nav-links">
+      <a href="dashboard.html"><i class="fas fa-home"></i> Dashboard</a>
+      <a href="students.html"><i class="fas fa-users"></i> Students</a>
+      <a href="attendance.html"><i class="fas fa-calendar-check"></i> Attendance</a>
+      <a href="fees.html" class="active"><i class="fas fa-rupee-sign"></i> Fees</a>
+      <a href="#" onclick="logout()"><i class="fas fa-sign-out-alt"></i> Logout</a>
+    </div>
+    <div class="hamburger" onclick="toggleMenu()"><i class="fas fa-bars"></i></div>
+  </nav>
+
+  <div class="container">
+    <div class="page-header">
+      <h2><i class="fas fa-rupee-sign"></i> Fees Management</h2>
+    </div>
+
+    <div class="fees-summary-grid" id="feesSummary"></div>
+
+    <!-- Paid Students Expandable Section -->
+    <div class="card" id="paidStudentsCard" style="display:none">
+      <div class="card-header" style="cursor:pointer" onclick="togglePaidList()">
+        <i class="fas fa-check-circle" style="color:#38a169"></i>
+        <span id="paidCardTitle">Paid Students</span>
+        <span id="paidToggleIcon" style="margin-left:auto"><i class="fas fa-chevron-down"></i></span>
+      </div>
+      <div id="paidStudentsList" style="display:none">
+        <div class="paid-total-banner" id="paidTotalBanner"></div>
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead><tr><th>#</th><th>Student</th><th>Class</th><th>Total Fees</th><th>Amount Paid</th><th>Last Payment</th></tr></thead>
+            <tbody id="paidStudentsTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><i class="fas fa-list"></i> Student Fees Status</div>
+      <div class="filter-bar" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;align-items:center">
+        <div class="search-bar" style="margin-bottom:0;flex:1;min-width:200px">
+          <i class="fas fa-search"></i>
+          <input type="text" id="feesSearch" placeholder="Search student..." oninput="renderFees()"/>
+        </div>
+        <select id="feesFilter" onchange="renderFees()" class="filter-select">
+          <option value="all">All Status</option>
+          <option value="paid">Paid</option>
+          <option value="partial">Partial</option>
+          <option value="unpaid">Unpaid</option>
+        </select>
+        <select id="feesMediumFilter" onchange="renderFees()" class="filter-select">
+          <option value="all">All Medium</option>
+          <option value="English">English Medium</option>
+          <option value="Gujarati">Gujarati Medium</option>
+        </select>
+        <button class="btn-download" onclick="downloadFeesSheet()">
+          <i class="fas fa-file-csv"></i> Download Fees Sheet
+        </button>
+        <button class="btn-dl-print" onclick="window.print()">
+          <i class="fas fa-print"></i> Print
+        </button>
+      </div>
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Student</th>
+              <th>Class</th>
+              <th>Medium</th>
+              <th>Monthly Fees</th>
+              <th>Paid</th>
+              <th>Balance</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="feesTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pay Fees Modal -->
+  <div id="feesModal" class="modal" style="display:none">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3><i class="fas fa-rupee-sign"></i> Collect Fees</h3>
+        <span class="close" onclick="closeFeesModal()">&times;</span>
+      </div>
+      <div id="feesModalInfo"></div>
+      <form id="feesForm">
+        <input type="hidden" id="feesStudentId"/>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Amount (₹) *</label>
+            <input type="number" id="feesAmount" placeholder="Amount to collect" required min="1"/>
+          </div>
+          <div class="form-group">
+            <label>Payment Date *</label>
+            <input type="date" id="feesDate" required/>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Note (Optional)</label>
+          <input type="text" id="feesNote" placeholder="e.g. June month fees"/>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" onclick="closeFeesModal()">Cancel</button>
+          <button type="submit" class="btn-primary"><i class="fas fa-check"></i> Collect Payment</button>
+        </div>
+      </form>
+      <div id="feesHistory"></div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <i class="fas fa-phone"></i> 9328797672 &nbsp;|&nbsp;
+    Priyanka's Student Attendance &copy; 2026 &nbsp;|&nbsp;
+    <i class="fas fa-map-marker-alt"></i> Madhuram Residency, Surat &nbsp;|&nbsp; Made in Ahmedabad
+  </footer>
+
+  <script src="app.js"></script>
+  <script>
+    requireLogin();
+
+    function renderFeesSummary() {
+      const students = getStudents();
+      let totalFees = 0, totalPaid = 0;
+      students.forEach(s => {
+        totalFees += s.totalFees;
+        totalPaid += getStudentPaidAmount(s.id);
+      });
+      const totalDue = totalFees - totalPaid;
+      const paidStudents = students.filter(s => getStudentBalance(s) <= 0);
+      const unpaidCount = students.filter(s => getStudentPaidAmount(s.id) === 0 && s.totalFees > 0).length;
+
+      document.getElementById('feesSummary').innerHTML = `
+        <div class="stat-card blue"><div class="stat-icon"><i class="fas fa-rupee-sign"></i></div><div class="stat-info"><h3>₹${totalFees}</h3><p>Total Fees</p></div></div>
+        <div class="stat-card green" style="cursor:pointer" onclick="scrollToPaid()"><div class="stat-icon"><i class="fas fa-check-circle"></i></div><div class="stat-info"><h3>₹${totalPaid}</h3><p>Collected <small style="font-size:11px;display:block">(${paidStudents.length} students paid)</small></p></div></div>
+        <div class="stat-card red"><div class="stat-icon"><i class="fas fa-exclamation-circle"></i></div><div class="stat-info"><h3>₹${Math.max(0,totalDue)}</h3><p>Pending</p></div></div>
+        <div class="stat-card orange"><div class="stat-icon"><i class="fas fa-user-check"></i></div><div class="stat-info"><h3>${paidStudents.length}/${students.length}</h3><p>Fully Paid</p></div></div>
+      `;
+
+      // Paid students card
+      const card = document.getElementById('paidStudentsCard');
+      if (paidStudents.length > 0) {
+        card.style.display = 'block';
+        document.getElementById('paidCardTitle').textContent = 'Paid Students (' + paidStudents.length + ')';
+
+        // Total collected banner
+        document.getElementById('paidTotalBanner').innerHTML =
+          '<i class="fas fa-rupee-sign"></i> Total Collected from Paid Students: <strong>₹' + totalPaid + '</strong>';
+
+        // Table
+        const fees = getFees();
+        const tbody = document.getElementById('paidStudentsTable');
+        tbody.innerHTML = paidStudents.map((s, i) => {
+          const paid = getStudentPaidAmount(s.id);
+          const lastPayment = fees.filter(f => f.studentId === s.id && f.status === 'paid')
+            .sort((a, b) => new Date(b.date) - new Date(a.date))[0];
+          return '<tr class="row-paid">' +
+            '<td>' + (i+1) + '</td>' +
+            '<td><strong>' + s.name + '</strong></td>' +
+            '<td>' + s.class + '</td>' +
+            '<td>₹' + s.totalFees + '</td>' +
+            '<td class="paid-cell"><strong>₹' + paid + '</strong></td>' +
+            '<td>' + (lastPayment ? lastPayment.date : '-') + '</td>' +
+            '</tr>';
+        }).join('');
+      } else {
+        card.style.display = 'none';
+      }
+    }
+
+    function scrollToPaid() {
+      const card = document.getElementById('paidStudentsCard');
+      if (card) {
+        card.scrollIntoView({ behavior: 'smooth' });
+        // Auto open the list
+        document.getElementById('paidStudentsList').style.display = 'block';
+        document.getElementById('paidToggleIcon').innerHTML = '<i class="fas fa-chevron-up"></i>';
+      }
+    }
+
+    function togglePaidList() {
+      const list = document.getElementById('paidStudentsList');
+      const icon = document.getElementById('paidToggleIcon');
+      if (list.style.display === 'none') {
+        list.style.display = 'block';
+        icon.innerHTML = '<i class="fas fa-chevron-up"></i>';
+      } else {
+        list.style.display = 'none';
+        icon.innerHTML = '<i class="fas fa-chevron-down"></i>';
+      }
+    }
+
+    function renderFees() {
+      const students = getStudents();
+      const search = document.getElementById('feesSearch').value.toLowerCase();
+      const filter = document.getElementById('feesFilter').value;
+      const medFilter = document.getElementById('feesMediumFilter').value;
+
+      let rows = students.filter(s =>
+        (s.name.toLowerCase().includes(search) || s.class.toLowerCase().includes(search)) &&
+        (medFilter === 'all' || s.medium === medFilter)
+      );
+
+      rows = rows.filter(s => {
+        const paid = getStudentPaidAmount(s.id);
+        const balance = getStudentBalance(s);
+        if (filter === 'paid') return balance <= 0;
+        if (filter === 'unpaid') return paid === 0 && s.totalFees > 0;
+        if (filter === 'partial') return paid > 0 && balance > 0;
+        return true;
+      });
+
+      const tbody = document.getElementById('feesTable');
+      if (rows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="9" class="empty-msg">No students found</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = rows.map((s, i) => {
+        const paid = getStudentPaidAmount(s.id);
+        const balance = getStudentBalance(s);
+        let statusHtml, rowClass;
+
+        if (balance <= 0) {
+          statusHtml = '<span class="badge green"><i class="fas fa-check-circle"></i> Paid</span>';
+          rowClass = 'row-paid';
+        } else if (paid > 0) {
+          statusHtml = '<span class="badge orange"><i class="fas fa-clock"></i> Partial</span>';
+          rowClass = 'row-partial';
+        } else {
+          statusHtml = '<span class="badge red"><i class="fas fa-times-circle"></i> Unpaid</span>';
+          rowClass = 'row-unpaid';
+        }
+
+        return `
+          <tr class="${rowClass}">
+            <td>${i+1}</td>
+            <td>
+              <div style="display:flex;align-items:center;gap:8px">
+                <div class="avatar-sm">${s.name.charAt(0).toUpperCase()}</div>
+                <strong>${s.name}</strong>
+              </div>
+            </td>
+            <td>${s.class}</td>
+            <td>${getMediumBadge(s.medium)}</td>
+            <td><strong>₹${s.totalFees}</strong></td>
+            <td class="paid-cell">₹${paid}</td>
+            <td class="${balance > 0 ? 'due-cell' : 'paid-cell'}">₹${Math.max(0, balance)}</td>
+            <td>${statusHtml}</td>
+            <td>
+              ${balance > 0
+                ? `<button class="btn-icon edit" onclick="openFeesModal('${s.id}')"><i class="fas fa-plus"></i> Pay</button>`
+                : `<button class="btn-icon view" onclick="openFeesModal('${s.id}')"><i class="fas fa-history"></i> History</button>`
+              }
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function openFeesModal(studentId) {
+      const s = getStudents().find(s => s.id === studentId);
+      if (!s) return;
+      const paid = getStudentPaidAmount(s.id);
+      const balance = getStudentBalance(s);
+
+      document.getElementById('feesModal').style.display = 'flex';
+      document.getElementById('feesStudentId').value = studentId;
+      document.getElementById('feesDate').value = new Date().toISOString().split('T')[0];
+      document.getElementById('feesAmount').value = Math.max(0, balance);
+      document.getElementById('feesNote').value = '';
+
+      const feeStatusColor = balance <= 0 ? '#38a169' : '#e53e3e';
+      const feeStatusLabel = balance <= 0 ? '✅ Fully Paid' : `₹${balance} Pending`;
+
+      document.getElementById('feesModalInfo').innerHTML = `
+        <div class="fees-info-box">
+          <div><strong>Student:</strong> ${s.name}</div>
+          <div><strong>Class:</strong> ${s.class} — ${s.medium || ''}</div>
+          <div><strong>Monthly Fees:</strong> ₹${s.totalFees}</div>
+          <div><strong>Paid:</strong> <span style="color:#38a169;font-weight:700">₹${paid}</span></div>
+          <div><strong>Balance:</strong> <span style="color:${feeStatusColor};font-weight:700">${feeStatusLabel}</span></div>
+        </div>
+      `;
+
+      const history = getFees().filter(f => f.studentId === studentId).sort((a, b) => new Date(b.date) - new Date(a.date));
+      document.getElementById('feesHistory').innerHTML = history.length > 0 ? `
+        <h4 style="margin:16px 0 8px;color:#6c63ff"><i class="fas fa-history"></i> Payment History</h4>
+        <div class="table-wrapper">
+          <table class="data-table" style="font-size:13px">
+            <thead><tr><th>Date</th><th>Amount</th><th>Note</th></tr></thead>
+            <tbody>${history.map(f => `<tr><td>${f.date}</td><td class="paid-cell">₹${f.amount}</td><td>${f.note || '-'}</td></tr>`).join('')}</tbody>
+          </table>
+        </div>` : '<p class="empty-msg" style="margin-top:12px">No payment history yet</p>';
+    }
+
+    function closeFeesModal() {
+      document.getElementById('feesModal').style.display = 'none';
+    }
+
+    document.getElementById('feesForm').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const studentId = document.getElementById('feesStudentId').value;
+      const amount = parseFloat(document.getElementById('feesAmount').value);
+      const date = document.getElementById('feesDate').value;
+      const note = document.getElementById('feesNote').value.trim();
+      addFeePayment({ studentId, amount, date, note, status: 'paid' });
+      closeFeesModal();
+      renderFees();
+      renderFeesSummary();
+      showToast('Payment collected successfully!', 'success');
+    });
+
+    renderFeesSummary();
+    renderFees();
+
+    function downloadFeesSheet() {
+      const students = getStudents();
+      const fees = getFees();
+      let csv = "Priyanka's Student Attendance - Fees Report\n";
+      csv += "Contact: 9328797672 | Madhuram Residency, Surat | Made in Ahmedabad | 2026\n\n";
+      csv += "#,Student Name,Class,Total Fees,Paid,Balance,Status\n";
+      students.forEach((s, i) => {
+        const paid = getStudentPaidAmount(s.id);
+        const balance = getStudentBalance(s);
+        const status = balance <= 0 ? 'PAID' : paid > 0 ? 'PARTIAL' : 'UNPAID';
+        csv += i+1 + ',"' + s.name + '","' + s.class + '",₹' + s.totalFees + ',₹' + paid + ',₹' + Math.max(0,balance) + ',' + status + '\n';
+      });
+      const totalPaid = students.reduce((sum, s) => sum + getStudentPaidAmount(s.id), 0);
+      const totalDue = students.reduce((sum, s) => sum + Math.max(0, getStudentBalance(s)), 0);
+      csv += '\nTotal,,,' + students.reduce((s,st) => s + st.totalFees, 0) + ',₹' + totalPaid + ',₹' + totalDue + '\n';
+      const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'Priyanka_Fees_Report.csv';
+      a.click();
+      showToast('Fees sheet download ho rahi hai!', 'success');
+    }
+  </script>
+</body>
+</html>

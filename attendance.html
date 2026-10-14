@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Attendance - Priyanka's Student Attendance</title>
+  <link rel="stylesheet" href="style.css"/>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700;800&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-brand"><i class="fas fa-graduation-cap"></i> Priyanka's Attendance</div>
+    <div class="nav-links">
+      <a href="dashboard.html"><i class="fas fa-home"></i> Dashboard</a>
+      <a href="students.html"><i class="fas fa-users"></i> Students</a>
+      <a href="attendance.html" class="active"><i class="fas fa-calendar-check"></i> Attendance</a>
+      <a href="fees.html"><i class="fas fa-rupee-sign"></i> Fees</a>
+      <a href="#" onclick="logout()"><i class="fas fa-sign-out-alt"></i> Logout</a>
+    </div>
+    <div class="hamburger" onclick="toggleMenu()"><i class="fas fa-bars"></i></div>
+  </nav>
+
+  <div class="container">
+    <div class="page-header">
+      <h2><i class="fas fa-calendar-check"></i> Attendance</h2>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" id="tabMarkBtn" onclick="switchTab('mark', this)"><i class="fas fa-pen"></i> Mark Attendance</button>
+      <button class="tab-btn" id="tabViewBtn" onclick="switchTab('view', this)"><i class="fas fa-eye"></i> View &amp; Download</button>
+    </div>
+
+    <!-- Mark Attendance -->
+    <div id="tab-mark">
+      <div class="card">
+        <div class="att-controls">
+          <div class="form-group" style="margin-bottom:0">
+            <label><i class="fas fa-calendar"></i> Date Select Karein</label>
+            <input type="date" id="attDate" onchange="loadAttendanceForDate()"/>
+          </div>
+          <div class="att-summary" id="attSummary"></div>
+        </div>
+
+        <div class="att-actions">
+          <button class="btn-green" onclick="markAll('present')"><i class="fas fa-check-double"></i> Sabko Present</button>
+          <button class="btn-red" onclick="markAll('absent')"><i class="fas fa-times"></i> Sabko Absent</button>
+          <button class="btn-primary" id="submitAttBtn" onclick="saveAttendance()" disabled style="opacity:0.5;cursor:not-allowed">
+            <i class="fas fa-save"></i> Submit Attendance
+          </button>
+        </div>
+
+        <div id="pendingWarning" class="pending-warning" style="display:none">
+          <i class="fas fa-exclamation-triangle"></i>
+          <span id="pendingCount">0</span> students ki attendance mark nahi hui — sabko mark karne ke baad hi Submit button active hoga.
+        </div>
+
+        <div id="attendanceList" class="attendance-list"></div>
+      </div>
+    </div>
+
+    <!-- View & Download -->
+    <div id="tab-view" style="display:none">
+      <div class="card">
+        <div class="view-controls">
+          <div class="form-group" style="margin-bottom:0">
+            <label>View Type</label>
+            <select id="viewType" onchange="loadViewData()">
+              <option value="date">Date Wise</option>
+              <option value="monthly">Monthly</option>
+            </select>
+          </div>
+          <div class="form-group" id="dateViewGroup" style="margin-bottom:0">
+            <label>Date Select Karein</label>
+            <input type="date" id="viewDate" onchange="loadViewData()"/>
+          </div>
+          <div class="form-group" id="monthViewGroup" style="display:none;margin-bottom:0">
+            <label>Month Select Karein</label>
+            <input type="month" id="viewMonth" onchange="loadViewData()"/>
+          </div>
+        </div>
+        <div id="viewTable"></div>
+        <div class="download-options" id="downloadOptions" style="display:none">
+          <p><i class="fas fa-download"></i> Download Options:</p>
+          <button class="btn-dl-csv" onclick="downloadSheet()">
+            <i class="fas fa-file-csv"></i> Download CSV Sheet
+          </button>
+          <button class="btn-dl-print" onclick="printSheet()">
+            <i class="fas fa-print"></i> Print / Save as PDF
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <i class="fas fa-phone"></i> 9328797672 &nbsp;|&nbsp;
+    Priyanka's Student Attendance &copy; 2026 &nbsp;|&nbsp;
+    <i class="fas fa-map-marker-alt"></i> Madhuram Residency, Surat &nbsp;|&nbsp; Made in Ahmedabad
+  </footer>
+
+  <script src="app.js"></script>
+  <script>
+    requireLogin();
+    let currentAttendance = {};
+
+    const todayStr = new Date().toISOString().split('T')[0];
+    document.getElementById('attDate').value = todayStr;
+    document.getElementById('viewDate').value = todayStr;
+    document.getElementById('viewMonth').value = todayStr.substring(0, 7);
+
+    function switchTab(tab, btn) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('tab-mark').style.display = tab === 'mark' ? 'block' : 'none';
+      document.getElementById('tab-view').style.display = tab === 'view' ? 'block' : 'none';
+      if (tab === 'view') loadViewData();
+    }
+
+    function loadAttendanceForDate() {
+      const date = document.getElementById('attDate').value;
+      if (!date) return;
+      // Load existing saved attendance for this date
+      const existing = getAttendance().filter(a => a.date === date);
+      currentAttendance = {};
+      existing.forEach(a => { currentAttendance[a.studentId] = a.status; });
+      renderAttendanceList();
+    }
+
+    function renderAttendanceList() {
+      const students = getStudents();
+      const list = document.getElementById('attendanceList');
+
+      if (students.length === 0) {
+        list.innerHTML = '<p class="empty-msg">Pehle students add karein</p>';
+        updateSummary();
+        return;
+      }
+
+      list.innerHTML = students.map(s => {
+        const status = currentAttendance[s.id]; // undefined = not yet marked
+        return `
+          <div class="att-row ${status === 'present' ? 'att-present' : status === 'absent' ? 'att-absent' : 'att-unmarked'}" id="row-${s.id}">
+            <div class="att-student-info">
+              <div class="avatar ${status === 'present' ? 'av-green' : status === 'absent' ? 'av-red' : 'av-grey'}">${s.name.charAt(0).toUpperCase()}</div>
+              <div>
+                <strong>${s.name}</strong>
+                <small>Class: ${s.class}</small>
+              </div>
+            </div>
+            <div class="att-toggle">
+              <button class="att-btn present-btn ${status === 'present' ? 'active' : ''}" onclick="setStatus('${s.id}', 'present')">
+                <i class="fas fa-check"></i> Present
+              </button>
+              <button class="att-btn absent-btn ${status === 'absent' ? 'active' : ''}" onclick="setStatus('${s.id}', 'absent')">
+                <i class="fas fa-times"></i> Absent
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      updateSummary();
+    }
+
+    function setStatus(studentId, status) {
+      currentAttendance[studentId] = status;
+      const row = document.getElementById('row-' + studentId);
+      row.className = 'att-row ' + (status === 'present' ? 'att-present' : 'att-absent');
+      row.querySelector('.present-btn').classList.toggle('active', status === 'present');
+      row.querySelector('.absent-btn').classList.toggle('active', status === 'absent');
+      const av = row.querySelector('.avatar');
+      av.className = 'avatar ' + (status === 'present' ? 'av-green' : 'av-red');
+      updateSummary();
+    }
+
+    function markAll(status) {
+      const students = getStudents();
+      students.forEach(s => {
+        currentAttendance[s.id] = status;
+        const row = document.getElementById('row-' + s.id);
+        if (row) {
+          row.className = 'att-row ' + (status === 'present' ? 'att-present' : 'att-absent');
+          row.querySelector('.present-btn').classList.toggle('active', status === 'present');
+          row.querySelector('.absent-btn').classList.toggle('active', status === 'absent');
+          const av = row.querySelector('.avatar');
+          av.className = 'avatar ' + (status === 'present' ? 'av-green' : 'av-red');
+        }
+      });
+      updateSummary();
+    }
+
+    function updateSummary() {
+      const allStudents = getStudents();
+      const total = allStudents.length;
+      const p = allStudents.filter(s => currentAttendance[s.id] === 'present').length;
+      const a = allStudents.filter(s => currentAttendance[s.id] === 'absent').length;
+      const unmarked = allStudents.filter(s => currentAttendance[s.id] === undefined).length;
+
+      document.getElementById('attSummary').innerHTML = `
+        <span class="badge green"><i class="fas fa-check"></i> Present: ${p}</span>
+        <span class="badge red"><i class="fas fa-times"></i> Absent: ${a}</span>
+        <span class="badge blue">Total: ${total}</span>
+        ${unmarked > 0
+          ? '<span class="badge orange"><i class="fas fa-clock"></i> Pending: ' + unmarked + '</span>'
+          : '<span class="badge green"><i class="fas fa-check-circle"></i> Sab Mark Ho Gaye!</span>'}
+      `;
+
+      const allMarked = total > 0 && unmarked === 0;
+      const btn = document.getElementById('submitAttBtn');
+      const warn = document.getElementById('pendingWarning');
+
+      btn.disabled = !allMarked;
+      btn.style.opacity = allMarked ? '1' : '0.5';
+      btn.style.cursor = allMarked ? 'pointer' : 'not-allowed';
+
+      if (!allMarked && total > 0) {
+        document.getElementById('pendingCount').textContent = unmarked;
+        warn.style.display = 'flex';
+      } else {
+        warn.style.display = 'none';
+      }
+    }
+
+    function saveAttendance() {
+      const date = document.getElementById('attDate').value;
+      if (!date) { alert('Date select karein!'); return; }
+      const allStudents = getStudents();
+      const unmarked = allStudents.filter(s => currentAttendance[s.id] === undefined).length;
+      if (unmarked > 0) {
+        showToast('Pehle sabki attendance mark karein!', 'error');
+        return;
+      }
+      const records = Object.entries(currentAttendance).map(([studentId, status]) => ({ studentId, status, date }));
+      saveAttendanceRecords(date, records);
+      showToast('Attendance submit ho gayi! ✅', 'success');
+    }
+
+    // ---- View Tab ----
+    function loadViewData() {
+      const type = document.getElementById('viewType').value;
+      document.getElementById('dateViewGroup').style.display = type === 'date' ? 'block' : 'none';
+      document.getElementById('monthViewGroup').style.display = type === 'monthly' ? 'block' : 'none';
+      if (type === 'date') renderDateView();
+      else renderMonthlyView();
+      document.getElementById('downloadOptions').style.display = 'flex';
+    }
+
+    function renderDateView() {
+      const date = document.getElementById('viewDate').value;
+      if (!date) return;
+      const students = getStudents();
+      const attendance = getAttendance().filter(a => a.date === date);
+      const container = document.getElementById('viewTable');
+      if (students.length === 0) { container.innerHTML = '<p class="empty-msg">Koi student nahi hai</p>'; return; }
+
+      const dateFormatted = new Date(date + 'T00:00:00').toLocaleDateString('en-IN', {day:'2-digit', month:'long', year:'numeric'});
+      const presentList = students.filter(s => { const r = attendance.find(a => a.studentId === s.id); return r && r.status === 'present'; });
+      const absentList = students.filter(s => { const r = attendance.find(a => a.studentId === s.id); return r && r.status === 'absent'; });
+      const notMarked = students.filter(s => !attendance.find(a => a.studentId === s.id));
+
+      let html = '<div class="view-date-header"><i class="fas fa-calendar-day"></i> ' + dateFormatted + ' ki Attendance</div>';
+      html += '<div class="att-legend">';
+      html += '<span class="legend-item present-leg">🟢 Present: ' + presentList.length + '</span>';
+      html += '<span class="legend-item absent-leg">🔴 Absent: ' + absentList.length + '</span>';
+      html += '<span class="legend-item notmarked-leg">⚪ Not Marked: ' + notMarked.length + '</span>';
+      html += '</div>';
+      html += '<div class="table-wrapper"><table class="data-table colorful-table"><thead><tr><th>#</th><th>Student Name</th><th>Class</th><th>Status</th></tr></thead><tbody>';
+      students.forEach((s, i) => {
+        const rec = attendance.find(a => a.studentId === s.id);
+        const status = rec ? rec.status : 'not-marked';
+        const rowCls = status === 'present' ? 'row-present' : status === 'absent' ? 'row-absent' : 'row-notmarked';
+        const label = status === 'present' ? '<span class="status-present">✅ Present</span>' : status === 'absent' ? '<span class="status-absent">❌ Absent</span>' : '<span class="status-notmarked">⚪ Not Marked</span>';
+        html += '<tr class="' + rowCls + '"><td>' + (i+1) + '</td><td><strong>' + s.name + '</strong></td><td>' + s.class + '</td><td>' + label + '</td></tr>';
+      });
+      html += '</tbody></table></div>';
+      container.innerHTML = html;
+    }
+
+    function renderMonthlyView() {
+      const month = document.getElementById('viewMonth').value;
+      if (!month) return;
+      const students = getStudents();
+      const attendance = getAttendance();
+      const container = document.getElementById('viewTable');
+      if (students.length === 0) { container.innerHTML = '<p class="empty-msg">Koi student nahi hai</p>'; return; }
+
+      const monthDates = [...new Set(attendance.filter(a => a.date.startsWith(month)).map(a => a.date))].sort();
+      if (monthDates.length === 0) { container.innerHTML = '<p class="empty-msg">Is month ki koi attendance nahi hai</p>'; return; }
+
+      const parts = month.split('-');
+      const monthName = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1).toLocaleDateString('en-IN', {month:'long', year:'numeric'});
+
+      let html = '<div class="view-date-header"><i class="fas fa-calendar-alt"></i> Monthly Attendance — ' + monthName + '</div>';
+      html += '<div class="table-wrapper"><table class="data-table colorful-table monthly-table"><thead><tr><th>Student</th><th>Class</th>';
+      monthDates.forEach(d => { html += '<th>' + new Date(d + 'T00:00:00').getDate() + '</th>'; });
+      html += '<th>Present</th><th>Absent</th><th>%</th></tr></thead><tbody>';
+
+      students.forEach(s => {
+        let p = 0, a = 0, cells = '';
+        monthDates.forEach(d => {
+          const rec = attendance.find(r => r.studentId === s.id && r.date === d);
+          if (rec && rec.status === 'present') { cells += '<td class="cell-present">P</td>'; p++; }
+          else if (rec && rec.status === 'absent') { cells += '<td class="cell-absent">A</td>'; a++; }
+          else { cells += '<td class="cell-notmarked">-</td>'; }
+        });
+        const total = p + a;
+        const pct = total > 0 ? Math.round((p / total) * 100) : 0;
+        const pctCls = pct >= 75 ? 'pct-good' : pct >= 50 ? 'pct-avg' : 'pct-bad';
+        html += '<tr><td><strong>' + s.name + '</strong></td><td>' + s.class + '</td>' + cells + '<td class="cell-present"><strong>' + p + '</strong></td><td class="cell-absent"><strong>' + a + '</strong></td><td class="' + pctCls + '"><strong>' + pct + '%</strong></td></tr>';
+      });
+      html += '</tbody></table></div>';
+      container.innerHTML = html;
+    }
+
+    function downloadSheet() {
+      const type = document.getElementById('viewType').value;
+      if (type === 'date') downloadDateSheet();
+      else downloadMonthlySheet();
+    }
+
+    function downloadDateSheet() {
+      const date = document.getElementById('viewDate').value;
+      if (!date) { alert('Date select karein!'); return; }
+      const students = getStudents();
+      const attendance = getAttendance().filter(a => a.date === date);
+      const dateFormatted = new Date(date + 'T00:00:00').toLocaleDateString('en-IN');
+      let csv = "Priyanka's Student Attendance\nContact: 9328797672 | Madhuram Residency, Surat | Made in Ahmedabad\nDate: " + dateFormatted + "\n\n";
+      csv += '#,Student Name,Class,Status\n';
+      students.forEach((s, i) => {
+        const rec = attendance.find(a => a.studentId === s.id);
+        const status = rec ? (rec.status === 'present' ? 'PRESENT' : 'ABSENT') : 'NOT MARKED';
+        csv += i+1 + ',"' + s.name + '","' + s.class + '","' + status + '"\n';
+      });
+      const present = students.filter(s => { const r = attendance.find(a => a.studentId === s.id); return r && r.status === 'present'; }).length;
+      const absent = students.filter(s => { const r = attendance.find(a => a.studentId === s.id); return r && r.status === 'absent'; }).length;
+      csv += '\nSummary,,,Present: ' + present + ' | Absent: ' + absent + '\n';
+      downloadCSV(csv, 'Priyanka_Attendance_' + date + '.csv');
+    }
+
+    function downloadMonthlySheet() {
+      const month = document.getElementById('viewMonth').value;
+      if (!month) { alert('Month select karein!'); return; }
+      const students = getStudents();
+      const attendance = getAttendance();
+      const monthDates = [...new Set(attendance.filter(a => a.date.startsWith(month)).map(a => a.date))].sort();
+      if (monthDates.length === 0) { alert('Is month ki koi attendance nahi hai!'); return; }
+
+      const parts = month.split('-');
+      const monthName = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1).toLocaleDateString('en-IN', {month:'long', year:'numeric'});
+      let csv = "Priyanka's Student Attendance - Monthly Report\nContact: 9328797672 | Madhuram Residency, Surat | Made in Ahmedabad\nMonth: " + monthName + "\n\n";
+      csv += 'Student,Class,' + monthDates.map(d => new Date(d + 'T00:00:00').getDate()).join(',') + ',Present,Absent,%\n';
+      students.forEach(s => {
+        let p = 0, a = 0;
+        const cells = monthDates.map(d => {
+          const rec = attendance.find(r => r.studentId === s.id && r.date === d);
+          if (rec && rec.status === 'present') { p++; return 'P'; }
+          if (rec && rec.status === 'absent') { a++; return 'A'; }
+          return '-';
+        });
+        const pct = (p + a) > 0 ? Math.round((p / (p + a)) * 100) : 0;
+        csv += '"' + s.name + '","' + s.class + '",' + cells.join(',') + ',' + p + ',' + a + ',' + pct + '%\n';
+      });
+      downloadCSV(csv, 'Priyanka_Monthly_' + month + '.csv');
+    }
+
+    function downloadCSV(content, filename) {
+      const blob = new Blob(['\uFEFF' + content], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+      showToast('Sheet download ho rahi hai!', 'success');
+    }
+
+    function printSheet() {
+      window.print();
+    }
+
+    loadAttendanceForDate();
+  </script>
+</body>
+</html>
