@@ -879,9 +879,9 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::post('/users/{user}/impersonate', [\App\Http\Controllers\AdminImpersonateController::class, 'impersonate'])->name('impersonate.start');
 
     // Push Notifications
-    Route::get('/notifications',        [\App\Http\Controllers\AdminNotificationController::class, 'index'])->name('notifications');
-    Route::post('/notifications/send',  [\App\Http\Controllers\AdminNotificationController::class, 'send'])->name('notifications.send');
-    Route::delete('/notifications/clear', [\App\Http\Controllers\AdminNotificationController::class, 'clear'])->name('notifications.clear');
+    Route::get('/notifications',         [\App\Http\Controllers\AdminNotificationController::class, 'index'])->name('notifications');
+    Route::post('/notifications/auto-send', [\App\Http\Controllers\AdminNotificationController::class, 'autoSend'])->name('notifications.auto-send');
+    Route::delete('/notifications/clear',   [\App\Http\Controllers\AdminNotificationController::class, 'clear'])->name('notifications.clear');
 
     // ── Technical Support Team Panel (Main Admin + Staff-with-dept only) ──
     Route::get('/tech-reports',                          [\App\Http\Controllers\AdminTechnicalController::class, 'index'])->name('tech.index');
@@ -930,6 +930,13 @@ Route::middleware(['auth','staff'])->prefix('staff-portal')->name('staff.')->gro
 
     // Staff Calendar
     Route::get('/calendar', [\App\Http\Controllers\StaffHolidayController::class, 'calendar'])->name('calendar');
+
+    // Technical Support Team Panel (staff access)
+    Route::get('/tech-reports',           [\App\Http\Controllers\AdminTechnicalController::class, 'index'])->name('tech.index');
+    Route::get('/tech-reports/{report}',  [\App\Http\Controllers\AdminTechnicalController::class, 'show'])->name('tech.show');
+    Route::post('/tech-reports/{report}/status', [\App\Http\Controllers\AdminTechnicalController::class, 'updateStatus'])->name('tech.status');
+    Route::post('/tech-reports/{report}/assign', [\App\Http\Controllers\AdminTechnicalController::class, 'assign'])->name('tech.assign');
+    Route::post('/tech-reports/{report}/note',   [\App\Http\Controllers\AdminTechnicalController::class, 'note'])->name('tech.note');
 });
 
 // ── Finance Department ────────────────────────────────────────────────────────
